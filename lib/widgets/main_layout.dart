@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:translate_tool/ext.dart';
 import 'package:translate_tool/state_management/app_state_management.dart';
 import 'package:translate_tool/widgets/container_holder.dart';
@@ -39,14 +40,40 @@ class MainLayout extends StatelessWidget {
               final isLoad = ref.watch(
                 appStateProvider.select((e) => e.isLoading),
               );
+              bool isLoading = ref.watch(
+                appStateProvider.select((e) => e.isLoading),
+              );
+              final steps = ref.watch(appStateProvider.select((e) => e.steps));
+              final totalSteps = ref.watch(
+                appStateProvider.select((e) => e.chunkParts),
+              );
               return IgnorePointer(
                 ignoring: !isLoad,
                 child: AnimatedOpacity(
                   opacity: isLoad ? 1.0 : 0.0,
                   duration: Duration(milliseconds: 300),
                   child: Container(
+                    width: double.infinity,
                     color: Colors.black38,
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: context.colorScheme.onPrimary,
+                          borderRadius: BorderRadius.circular(10.spMin),
+                        ),
+                        padding: EdgeInsets.all(20.spMin),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            CircularProgressIndicator(),
+                            isLoading
+                                ? Text('Translate step:  $steps / $totalSteps')
+                                : Container(),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               );

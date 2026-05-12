@@ -50,6 +50,10 @@ class InputSubProcessor {
         .whereType<NodeSub>()
         .toList();
   }
+  static List<String> buildDirectTranslated(List<NodeSub> node) {
+    return node.map((e) => e.subText).toList();
+  }
+
   static String buildPrompt(List<NodeSub> node, String userDefined) {
     final prompt = """
 Your task:

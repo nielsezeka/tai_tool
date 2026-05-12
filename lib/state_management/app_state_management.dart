@@ -12,6 +12,7 @@ class AppStateManagementModel {
   final String rawPrompt;
   final String localIp;
   final int chunkParts;
+  final int steps;
   final bool isLoading;
   final InputSubProcessor? processor;
   final List<NodeSub> output;
@@ -19,6 +20,7 @@ class AppStateManagementModel {
     required this.rawInputSub,
     this.processor,
     required this.localIp,
+    required this.steps,
     required this.chunkParts,
     required this.output,
     required this.rawPrompt,
@@ -29,6 +31,7 @@ class AppStateManagementModel {
     String? rawInputSub,
     String? rawPrompt,
     String? localIp,
+    int? steps,
     InputSubProcessor? processor,
     int? chunkParts,
     List<NodeSub>? output,
@@ -42,6 +45,7 @@ class AppStateManagementModel {
       output: output ?? this.output,
       isLoading: isLoading ?? this.isLoading,
       localIp: localIp ?? this.localIp,
+      steps: steps ?? this.steps,
     );
   }
 }
@@ -54,6 +58,7 @@ class AppStateNotifier extends StateNotifier<AppStateManagementModel> {
         AppStateManagementModel(
           rawInputSub: '',
           chunkParts: 1,
+          steps: 0,
           output: [],
           rawPrompt: '',
           isLoading: false,
@@ -62,6 +67,10 @@ class AppStateNotifier extends StateNotifier<AppStateManagementModel> {
       );
   void updateLoading(bool isLoading) {
     state = state.copyWith(isLoading: isLoading);
+  }
+
+  NodeSub? getItemOfId(String id) {
+    return state.output.firstWhereOrNull((e) => e.index.toString() == id);
   }
 
   void updateRawPrompt(String newPrompt) {
@@ -96,7 +105,6 @@ class AppStateNotifier extends StateNotifier<AppStateManagementModel> {
         processor: processor,
         chunkParts: (processor.nodes.length / 20).ceil(),
       );
-      print(state.chunkParts);
       state.processor?.chunkTo(state.chunkParts);
     } else {
       // User canceled the picker
@@ -104,21 +112,24 @@ class AppStateNotifier extends StateNotifier<AppStateManagementModel> {
   }
 
   Future<void> excuteTranslate() async {
+    state = state.copyWith(steps: 1);
     clearResult();
     updateLoading(true);
     final chunks = state.processor?.chunks;
-    if (chunks != null && chunks.isNotEmpty) {
-      List<List<GeminiReturn>> result = await Future.wait([
-        for (var e in chunks)
-          translator.excute(
-            InputSubProcessor.buildPrompt(e, state.rawPrompt),
-            state.localIp,
-          ),
-      ]);
-      List<GeminiReturn> flattern = result.expand((e) => e).toList();
+    if (chunks != null && chunks.isNotEmpty && state.localIp.isNotEmpty) {
+      List<GeminiReturn> result = [];
+      for (var e in chunks) {
+        final resultOfTranslate = await translator.excuteDirectTranslate(
+          InputSubProcessor.buildDirectTranslated(e),
+          result.length,
+          state.localIp,
+        );
+        state = state.copyWith(steps: state.steps + 1);
+        result.addAll(resultOfTranslate);
+      }
       final List<NodeSub> currentNode = List.from(state.processor?.nodes ?? []);
       final List<NodeSub> newData = currentNode.map((node) {
-        final match = flattern.firstWhereOrNull(
+        final match = result.firstWhereOrNull(
           (item) => (int.tryParse(item.id ?? '') ?? 0) == node.index,
         );
         if (match != null) {
